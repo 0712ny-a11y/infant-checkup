@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>영유아검진·예방접종 시기 계산기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap">
+<style>
+:root{--bg:#f3f8f6;--surface:#ffffff;--ink:#1f3a36;--sub:#5d7570;--line:#d5e4df;--accent:#2f8f83;--accent-ink:#ffffff;--now:#fff3c4;--done:#9bb0ab;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14201e;--surface:#1c2c29;--ink:#e6f1ee;--sub:#9db5af;--line:#2d423e;--accent:#4fb8aa;--accent-ink:#0f1c1a;--now:#4a4220;--done:#6f8680}}
+:root[data-theme="dark"]{--bg:#14201e;--surface:#1c2c29;--ink:#e6f1ee;--sub:#9db5af;--line:#2d423e;--accent:#4fb8aa;--accent-ink:#0f1c1a;--now:#4a4220;--done:#6f8680}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.6}
+main{max-width:720px;margin:0 auto;padding:28px 16px 40px}
+h1{font-size:1.6rem;margin:0 0 4px}
+p.lead{margin:0 0 20px;color:var(--sub)}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{display:block;font-size:.85rem;color:var(--sub);margin-bottom:4px}
+.field{flex:1 1 180px}
+input{width:100%;font:inherit;font-size:1.1rem;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-size:1.05rem;padding:11px 22px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#msg{margin:12px 2px;color:var(--sub);min-height:1.5em}
+#msg.err{color:#c0392b}
+.wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:480px}
+th,td{padding:12px 10px;text-align:center;border-bottom:1px solid var(--line)}
+th{font-size:.85rem;color:var(--sub);font-weight:normal;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.k{font-weight:bold;white-space:nowrap}
+td.p{color:var(--sub);font-size:.9rem}
+tr.now td{background:var(--now)}
+tr.done td{color:var(--done)}
+.tag{display:inline-block;font-size:.75rem;padding:1px 8px;border-radius:99px;background:var(--accent);color:var(--accent-ink);margin-left:6px}
+.note{margin-top:14px;font-size:.85rem;color:var(--sub)}
+.tabs{display:flex;gap:8px;margin:0 0 12px}
+.tabs[hidden]{display:none}
+.tabs button{flex:1;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+td.v{text-align:left;font-size:.92rem}
+.pdfbar{margin-top:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pdfbar[hidden]{display:none}
+#pdfmsg{color:var(--sub);font-size:.9rem}
+#sheet{position:absolute;left:-10000px;top:0;width:794px;pointer-events:none}
+.ci{display:block;cursor:pointer;padding:2px 0}
+.ci.ok{color:var(--done);text-decoration:line-through}
+.ci input{margin-right:6px;accent-color:var(--accent);width:16px;height:16px;vertical-align:-3px}
+.sec{margin:0;padding:12px;font-weight:bold;text-align:left;background:var(--bg);border-bottom:1px solid var(--line)}
+#ox{margin-top:14px}
+#ox[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>영유아검진·예방접종 시기 계산기</h1>
+<p class="lead">아기 생일을 넣으면 영유아검진과 국가필수예방접종 시기가 표로 나와요.</p>
+<div class="box">
+  <div class="field">
+    <label for="b">태어난 날짜 (예: 20241025)</label>
+    <input id="b" inputmode="numeric" maxlength="10" placeholder="20241025" autocomplete="off">
+  </div>
+  <button id="go" type="button">검진 일정 보기</button>
+</div>
+<div id="msg" role="status"></div>
+<div class="tabs" id="tabs" role="tablist" hidden><button type="button" role="tab" id="t-hc" aria-selected="true">영유아검진</button><button type="button" role="tab" id="t-vx" aria-selected="false">예방접종</button></div>
+<div class="wrap" id="out" hidden>
+<table>
+<thead><tr><th>차수</th><th>검진 시기</th><th>검진 가능 기간</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+<div class="wrap" id="vx" hidden><table><thead><tr><th>시기</th><th>접종 백신</th><th>권장 기간</th></tr></thead><tbody id="vrows"></tbody></table></div>
+<div class="wrap" id="ox" hidden><p class="sec">유료(선택) 접종 · 국가 지원이 아니라 비용이 들어요</p><table><thead><tr><th>시기</th><th>접종 백신</th><th>권장 기간</th></tr></thead><tbody id="orows"></tbody></table></div>
+<p class="note" id="note2" hidden>국가필수예방접종(무료) 표준 일정 기준이에요. 개월 수는 생후 그 개월이 되는 날부터 해당 구간 마지막 달 말일까지로 계산했고, 4주 이내는 태어난 날을 1일로 세었어요. 접종이 늦어졌거나 몸 상태에 따라 간격이 달라질 수 있으니 소아과와 예방접종도우미(nip.kdca.go.kr)에서 접종 내역과 일정을 꼭 확인해 주세요. 유료 접종은 아래 표에 따로 정리했고, 5가·6가 혼합백신을 맞으면 같은 시기의 DTaP·폴리오·Hib를 대신해요. 체크 표시는 이 기기의 브라우저에 생년월일별로 저장돼요.</p>
+<p class="note" id="note" hidden>1차는 태어난 날을 1일로 세어 생후 14일째~35일째로 계산했고, 2차부터는 생후 개월 수가 되는 날부터 해당 구간 마지막 달 말일까지로 계산했어요. 실제 대상 기간은 국민건강보험공단 안내를 함께 확인해 주세요.</p>
+<div class="pdfbar" id="pdfbar" hidden><button type="button" id="pdf">PDF로 저장하기</button><span id="pdfmsg" role="status"></span></div>
+<div id="sheet" aria-hidden="true"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+var P=[
+ {n:"1차",l:"생후 14~35일",t:"d",a:14,b:35},
+ {n:"2차",l:"생후 4~6개월",t:"m",a:4,b:6},
+ {n:"3차",l:"생후 9~12개월",t:"m",a:9,b:12},
+ {n:"4차",l:"생후 18~24개월",t:"m",a:18,b:24},
+ {n:"5차",l:"생후 30~36개월",t:"m",a:30,b:36},
+ {n:"6차",l:"생후 42~48개월",t:"m",a:42,b:48},
+ {n:"7차",l:"생후 54~60개월",t:"m",a:54,b:60},
+ {n:"8차",l:"생후 66~71개월",t:"m",a:66,b:71}
+];
+var DOW=["일","월","화","수","목","금","토"];
+function addDays(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);return x}
+function addMonths(d,n){
+  var y=d.getFullYear(),m=d.getMonth()+n,day=d.getDate();
+  var last=new Date(y,m+1,0).getDate();
+  return new Date(y,m,Math.min(day,last));
+}
+function fmt(d){return d.getFullYear()+"."+String(d.getMonth()+1).padStart(2,"0")+"."+String(d.getDate()).padStart(2,"0")+"("+DOW[d.getDay()]+")"}
+function parse(s){
+  var v=s.replace(/\D/g,"");
+  if(v.length!==8)return null;
+  var y=+v.slice(0,4),m=+v.slice(4,6),d=+v.slice(6,8);
+  var dt=new Date(y,m-1,d);
+  if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d)return null;
+  return dt;
+}
+var V=[
+ {l:"생후 4주 이내",t:"d",a:0,b:27,v:["BCG(결핵, 피내용) 1회"]},
+ {l:"출생 직후",t:"m",a:0,b:0,v:["B형간염 1차 (보통 출생 직후 병원에서)"]},
+ {l:"생후 1개월",t:"m",a:1,b:1,v:["B형간염 2차"]},
+ {l:"생후 2개월",t:"m",a:2,b:2,v:["DTaP 1차","폴리오 1차","Hib 1차","폐렴구균 1차"]},
+ {l:"생후 4개월",t:"m",a:4,b:4,v:["DTaP 2차","폴리오 2차","Hib 2차","폐렴구균 2차"]},
+ {l:"생후 6개월",t:"m",a:6,b:6,v:["B형간염 3차","DTaP 3차","Hib 3차","폐렴구균 3차","폴리오 3차 (6~18개월 사이)"]},
+ {l:"생후 6개월~",t:"m",a:6,b:155,v:["인플루엔자 매년 접종 (만 12세까지, 가을~겨울 시즌)"]},
+ {l:"생후 12~15개월",t:"m",a:12,b:15,v:["Hib 4차(추가)","폐렴구균 4차(추가)","MMR(홍역·볼거리·풍진) 1차","수두 1회"]},
+ {l:"생후 12~23개월",t:"m",a:12,b:23,v:["A형간염 1차 (2차는 1차 후 6개월 이상 간격)","일본뇌염 1·2차 (불활성화 백신, 7~30일 간격)"]},
+ {l:"생후 15~18개월",t:"m",a:15,b:18,v:["DTaP 4차"]},
+ {l:"생후 24~35개월",t:"m",a:24,b:35,v:["일본뇌염 3차 (2차 후 12개월 뒤)"]},
+ {l:"만 4~6세",t:"m",a:48,b:83,v:["DTaP 5차","폴리오 4차","MMR 2차"]},
+ {l:"만 6~12세",t:"m",a:72,b:155,v:["일본뇌염 4차"]},
+ {l:"만 11~12세",t:"m",a:132,b:155,v:["Tdap 또는 Td"]},
+ {l:"만 12세",t:"m",a:144,b:155,v:["HPV 2회 (지원 대상은 해마다 확인)"]}
+];
+function vaxHtml(b,today,L,pre){
+ var h="";
+ L.forEach(function(p,i){
+  var s,e;
+  if(p.t==="d"){s=addDays(b,p.a);e=addDays(b,p.b)}
+  else{s=addMonths(b,p.a);e=addDays(addMonths(b,p.b+1),-1)}
+  var cls=today>e?"done":(today>=s?"now":"");
+  var tag=cls==="now"?'<span class="tag">지금</span>':"";
+  h+='<tr class="'+cls+'"><td class="k">'+p.l+tag+'</td><td class="v">'+p.v.map(function(t,j){return ci(pre+i+"_"+j,t)}).join("")+'</td><td>'+(p.open?fmt(s)+'<br>부터':fmt(s)+'<br>~ '+fmt(e))+'</td></tr>';
+ });
+ return h;
+}
+var DL=null,curB=null;
+if(window.claude&&window.claude.use){window.claude.use("downloads").then(function(d){DL=d;if(curB)document.getElementById("pdfbar").hidden=!d}).catch(function(){})}else{DL={save:function(r){var blob=new Blob([r.data],{type:"application/pdf"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=r.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000);return Promise.resolve({status:"saved"})}}}
+function sheetHtml(b){
+ var tn=new Date();tn=new Date(tn.getFullYear(),tn.getMonth(),tn.getDate());
+ var f="font-family:'Gowun Dodum','Apple SD Gothic Neo','Malgun Gothic',sans-serif;";
+ var th="padding:6px 8px;background:#e3f1ee;color:#2a5a52;font-size:11px;font-weight:normal;text-align:left;border-bottom:1px solid #b9d5ce;";
+ var td="padding:5px 8px;font-size:12px;line-height:1.45;border-bottom:1px solid #dbe8e4;vertical-align:top;";
+ function tbl(h,w,rows){
+  var s='<table style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup>';
+  w.forEach(function(x){s+='<col style="width:'+x+'">'});
+  s+='</colgroup><thead><tr>';
+  h.forEach(function(x){s+='<th style="'+th+'">'+x+'</th>'});
+  s+='</tr></thead><tbody>';
+  rows.forEach(function(r,i){
+   var bg=i%2?'#f5faf8':'#ffffff';
+   s+='<tr>';
+   r.forEach(function(c,j){s+='<td style="'+td+'background:'+bg+';'+(j===0?'font-weight:bold;':'')+(j===2?'white-space:nowrap;':'')+'">'+c+'</td>'});
+   s+='</tr>';
+  });
+  return s+'</tbody></table>';
+ }
+ var hc=P.map(function(p,i){
+  var s,e;
+  if(p.t==="d"){s=addDays(b,p.a-1);e=addDays(b,p.b-1)}else{s=addMonths(b,p.a);e=addDays(addMonths(b,p.b+1),-1)}
+  return [(chk["h"+i]?"☑ ":"☐ ")+p.n,p.l,fmt(s)+" ~ "+fmt(e)];
+ });
+ function rowsOf(L,pre){return L.map(function(p,i){var s,e;if(p.t==="d"){s=addDays(b,p.a);e=addDays(b,p.b)}else{s=addMonths(b,p.a);e=addDays(addMonths(b,p.b+1),-1)}return [p.l,p.v.map(function(t,j){return (chk[pre+i+"_"+j]?"☑ ":"☐ ")+t}).join("  "),p.open?fmt(s)+" 부터":fmt(s)+" ~ "+fmt(e)]})}
+ var vx0=V.map(function(p){
+  var s,e;
+  if(p.t==="d"){s=addDays(b,p.a);e=addDays(b,p.b)}else{s=addMonths(b,p.a);e=addDays(addMonths(b,p.b+1),-1)}
+  return [p.l,p.v.join(" · "),fmt(s)+" ~ "+fmt(e)];
+ });
+ var h2="margin:18px 0 6px;font-size:14px;font-weight:bold;color:#1f3a36;";
+ return '<div style="'+f+'width:794px;box-sizing:border-box;padding:34px 38px;background:#ffffff;color:#1f3a36">'
+  +'<div style="font-size:22px;font-weight:bold">영유아검진·예방접종 일정표</div>'
+  +'<div style="font-size:13px;color:#5d7570;margin-top:4px">'+b.getFullYear()+'년 '+(b.getMonth()+1)+'월 '+b.getDate()+'일생 · 작성일 '+fmt(tn)+'</div>'
+  +'<div style="'+h2+'">영유아건강검진</div>'
+  +tbl(["차수","검진 시기","검진 가능 기간"],["12%","26%","62%"],hc)
+  +'<div style="'+h2+'">국가필수예방접종</div>'
+  +tbl(["시기","접종 백신","권장 기간"],["17%","45%","38%"],rowsOf(V,"v"))
+  +'<div style="'+h2+'">유료(선택) 접종</div>'
+  +tbl(["시기","접종 백신","권장 기간"],["17%","45%","38%"],rowsOf(O,"o"))
+  +'<div style="margin-top:12px;font-size:10.5px;color:#5d7570;line-height:1.5">국가필수예방접종(무료) 표준 일정 기준이에요. 실제 검진·접종 시기는 의료기관과 예방접종도우미(nip.kdca.go.kr)에서 꼭 확인해 주세요.</div>'
+  +'</div>';
+}
+async function makePdf(){
+ var btn=document.getElementById("pdf"),pm=document.getElementById("pdfmsg");
+ if(!curB||!DL)return;
+ btn.disabled=true;pm.textContent="PDF를 만드는 중이에요...";
+ try{
+  var host=document.getElementById("sheet");
+  host.innerHTML=sheetHtml(curB);
+  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  var canvas=await html2canvas(host.firstChild,{scale:2,backgroundColor:"#ffffff",useCORS:true});
+  var J=window.jspdf.jsPDF,doc=new J({unit:"mm",format:"a4",orientation:"p"});
+  var w=210,h=canvas.height/canvas.width*w;
+  if(h>297){w=w*297/h;h=297}
+  doc.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",(210-w)/2,0,w,h);
+  var ymd=String(curB.getFullYear())+String(curB.getMonth()+1).padStart(2,"0")+String(curB.getDate()).padStart(2,"0");
+  await DL.save({filename:"검진_접종일정_"+ymd+".pdf",data:doc.output("arraybuffer")});
+  pm.textContent="PDF를 저장했어요.";
+ }catch(err){
+  pm.textContent=(err&&err.code==="declined")?"저장을 취소했어요.":"PDF를 만들지 못했어요. 잠시 후 다시 눌러 주세요.";
+ }finally{btn.disabled=false;document.getElementById("sheet").innerHTML=""}
+}
+var O=[
+ {l:"생후 6~14주",t:"d",a:42,b:104,v:["로타바이러스 1차 (제품별 일정 다름)"]},
+ {l:"생후 4개월경",t:"m",a:4,b:4,v:["로타바이러스 2차 (1차 4주 이상 후)"]},
+ {l:"생후 6개월경",t:"m",a:6,b:7,v:["로타바이러스 3차 (로타텍만, 생후 32주 이내)"]},
+ {l:"생후 2개월~",t:"m",a:2,b:2,open:true,v:["수막구균 (제품별로 시작 시기·횟수가 달라 소아과 상담)"]}
+];
+var chk={},chkKey="";
+function ymdOf(d){return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")}
+function loadChk(b){chkKey="chk:"+ymdOf(b);chk={};try{var r=localStorage.getItem(chkKey);if(r)chk=JSON.parse(r)||{}}catch(e){}}
+function saveChk(){try{localStorage.setItem(chkKey,JSON.stringify(chk))}catch(e){}}
+function ci(k,t){return '<label class="ci'+(chk[k]?' ok':'')+'"><input type="checkbox" data-k="'+k+'"'+(chk[k]?' checked':'')+'> '+t+'</label>'}
+document.addEventListener("change",function(e){var t=e.target;if(t&&t.dataset&&t.dataset.k){if(t.checked)chk[t.dataset.k]=1;else delete chk[t.dataset.k];t.parentNode.classList.toggle("ok",t.checked);saveChk()}});
+var curTab="hc";
+function setTab(t){
+ curTab=t;var hc=t==="hc";
+ document.getElementById("out").hidden=!hc;document.getElementById("note").hidden=!hc;
+ document.getElementById("vx").hidden=hc;document.getElementById("ox").hidden=hc;document.getElementById("note2").hidden=hc;
+ document.getElementById("t-hc").setAttribute("aria-selected",hc);
+ document.getElementById("t-vx").setAttribute("aria-selected",!hc);
+}
+function run(){
+  document.getElementById("pdfbar").hidden=true;document.getElementById("tabs").hidden=true;document.getElementById("vx").hidden=true;document.getElementById("ox").hidden=true;document.getElementById("note2").hidden=true;
+  var msg=document.getElementById("msg"),out=document.getElementById("out"),note=document.getElementById("note");
+  var b=parse(document.getElementById("b").value);
+  if(!b){msg.className="err";msg.textContent="생년월일을 8자리 숫자로 입력해 주세요. 예: 20241025";out.hidden=true;note.hidden=true;return}
+  var today=new Date();today=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+  if(b>today){msg.className="err";msg.textContent="미래 날짜예요. 출산 예정일 말고 실제 생일을 넣어 주세요.";out.hidden=true;note.hidden=true;return}
+  msg.className="";msg.textContent=b.getFullYear()+"년 "+(b.getMonth()+1)+"월 "+b.getDate()+"일생 기준";
+  var h="";
+  loadChk(b);P.forEach(function(p,i){
+    var s,e;
+    if(p.t==="d"){s=addDays(b,p.a-1);e=addDays(b,p.b-1)}
+    else{s=addMonths(b,p.a);e=addDays(addMonths(b,p.b+1),-1)}
+    var cls="",tag="";
+    if(today>e){cls="done"}
+    else if(today>=s){cls="now";tag='<span class="tag">지금</span>'}
+    h+='<tr class="'+cls+'"><td class="k">'+ci("h"+i,p.n)+tag+'</td><td class="p">'+p.l+'</td><td>'+fmt(s)+'<br>~ '+fmt(e)+'</td></tr>';
+  });
+  document.getElementById("rows").innerHTML=h;
+  document.getElementById("vrows").innerHTML=vaxHtml(b,today,V,"v");document.getElementById("orows").innerHTML=vaxHtml(b,today,O,"o");curB=b;document.getElementById("pdfmsg").textContent="";document.getElementById("tabs").hidden=false;document.getElementById("pdfbar").hidden=!DL;setTab(curTab);
+}
+document.getElementById("go").addEventListener("click",run);
+document.getElementById("t-hc").addEventListener("click",function(){setTab("hc")});
+document.getElementById("t-vx").addEventListener("click",function(){setTab("vx")});
+document.getElementById("pdf").addEventListener("click",makePdf);
+document.getElementById("b").addEventListener("keydown",function(e){if(e.key==="Enter")run()});
+})();
+</script>
+</body>
+</html>
